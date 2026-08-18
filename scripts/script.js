@@ -297,6 +297,13 @@ function renderCards() {
     const card = card_template.content.cloneNode(true);
     const cardElement = card.querySelector(".card");
     cardElement.dataset.cardId = personaje.id;
+    if (personaje.isNew) {
+      cardElement.classList.add("is-new", "is-highlight");
+      delete personaje.isNew;
+      setTimeout(() => {
+        cardElement.classList.remove("is-highlight");
+      }, 1800);
+    }
     const cardTitle = card.querySelector(".card_title");
     const cardImage = card.querySelector(".card_image");
     const cardDescription = card.querySelector(".card_description");
@@ -513,6 +520,7 @@ if (formChar) {
     } else {
       newValues.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       pendingScrollId = newValues.id;
+      newValues.isNew = true;
       data.push(newValues);
       showToast("Tarjeta agregada");
     }

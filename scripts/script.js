@@ -39,6 +39,18 @@ const previewCardYear = document.querySelector("#preview_card_year");
 
 const sortLabelOld = document.querySelector("#sort_label_old");
 const sortLabelNew = document.querySelector("#sort_label_new");
+const toast = document.querySelector("#toast");
+let pendingScrollId = null;
+
+function showToast(message) {
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast.timerId);
+  showToast.timerId = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2200);
+}
 
 const data = [
   {
@@ -278,8 +290,13 @@ function renderCards() {
   container.innerHTML = "";
 
   filtered.forEach((personaje) => {
+    if (!personaje.id) {
+      personaje.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
     const card = card_template.content.cloneNode(true);
     const cardElement = card.querySelector(".card");
+    cardElement.dataset.cardId = personaje.id;
     const cardTitle = card.querySelector(".card_title");
     const cardImage = card.querySelector(".card_image");
     const cardDescription = card.querySelector(".card_description");
@@ -333,6 +350,7 @@ function renderCards() {
       if (!confirmed) return;
       const idx = data.indexOf(personaje);
       if (idx >= 0) data.splice(idx, 1);
+      showToast("Tarjeta eliminada");
       renderCards();
     });
 
@@ -477,24 +495,47 @@ if (formChar) {
       description: cardDescriptionInput?.value || "",
       year: cardYearInput?.value ? Number(cardYearInput.value) : undefined,
     };
+    const isNewCard =
+      editingIndex === null || editingIndex < 0 || editingIndex >= data.length;
+
     if (
       editingIndex !== null &&
       editingIndex >= 0 &&
       editingIndex < data.length
     ) {
-      // update existing
-      data[editingIndex] = { ...data[editingIndex], ...newValues };
+      const currentItem = data[editingIndex];
+      if (!currentItem.id) {
+        currentItem.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      }
+      pendingScrollId = currentItem.id;
+      data[editingIndex] = { ...currentItem, ...newValues };
+      showToast("Tarjeta actualizada");
     } else {
+      newValues.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      pendingScrollId = newValues.id;
       data.push(newValues);
+      showToast("Tarjeta agregada");
     }
+
     renderCards();
     popupCard.classList.toggle("popup_open");
-    // visual feedback on save button
+
+    const targetCard = container.querySelector(
+      `.card[data-card-id="${pendingScrollId}"]`,
+    );
+    if (targetCard) {
+      requestAnimationFrame(() => {
+        targetCard.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      });
+    }
+
     if (formButtonCard) {
       formButtonCard.classList.add("active");
       setTimeout(() => formButtonCard.classList.remove("active"), 500);
     }
-    // saved -> clear dirty flag and editing state
     cardDirty = false;
     editingIndex = null;
   });

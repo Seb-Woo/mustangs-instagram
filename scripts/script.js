@@ -1,8 +1,14 @@
-const popup = document.querySelector("#popup_user");
+import Popup from "./components/popup.js";
+import Api from "../Utils/Api.js";
+
+const api = new Api("https://6aec881ffc3b911e6fd54853.mockapi.io/api/v1");
+window.api = api;
+
+const popupController = new Popup("#popup_user");
+popupController.setEventListeners();
 const popupCard = document.querySelector("#popup_card");
 const userInfoEdit = document.querySelector(".user_info_edit");
 const cardInfoEdit = document.querySelector(".top_button");
-const popupClose = popup.querySelector(".popup_close_user");
 const popupCloseCard = popupCard.querySelector(".popup_close_card");
 const card_template = document.querySelector("#card_template");
 const container = document.querySelector(".card_container");
@@ -36,6 +42,12 @@ const previewCardImage = document.querySelector("#preview_card_image");
 const previewCardTitle = document.querySelector("#preview_card_title");
 const previewCardDesc = document.querySelector("#preview_card_desc");
 const previewCardYear = document.querySelector("#preview_card_year");
+const cardDetail = document.querySelector("#card-detail");
+const cardDetailImage = document.querySelector("#card-detail-image");
+const cardDetailTitle = document.querySelector("#card-detail-title");
+const cardDetailYear = document.querySelector("#card-detail-year");
+const cardDetailDescription = document.querySelector("#card-detail-description");
+const cardDetailClose = cardDetail.querySelector(".card_detail_close");
 
 const sortLabelOld = document.querySelector("#sort_label_old");
 const sortLabelNew = document.querySelector("#sort_label_new");
@@ -52,11 +64,13 @@ function showToast(message) {
   }, 2200);
 }
 
-const data = [
+let data = [
   {
     title: "Mustang 1965 Fastback",
+    year: 1965,
     link: "https://images.mecum.com/image/upload/c_fill,f_auto,g_center,q_auto,w_1600,h_899/v1733415126/auctions/SC25/1136384/974914.jpg?",
-    description: "1965 Ford Mustang Fastback",
+    description:
+      "El Fastback amplió la gama del Mustang para el año-modelo 1965 con su techo inclinado y configuración 2+2. Se ofrecía con motores de seis cilindros y V8, incluido el 289; la mecánica exacta depende de cada ejemplar.",
     likes: 214,
     comments: 18,
     liked: false,
@@ -64,8 +78,10 @@ const data = [
   },
   {
     title: "Mustang Shelby GT350",
+    year: 1965,
     link: "https://dealeraccelerate-all.s3.amazonaws.com/canepa/images/5/0/2/502/9122_65_shelby_gt350_01.jpg?AWSAccessKeyId=AKIAI7H25DZUWK7X4E3A&Signature=7vpx0vnkqxdE2qcfFqqxGwqHMD4%3D&Expires=2147385600",
-    description: "1965 Shelby GT350",
+    description:
+      "Preparado por Shelby American para competir en SCCA, el GT350 de 1965 llevaba el V8 289 Hi-Po con ajustes de alto rendimiento y caja manual de cuatro velocidades. La suspensión, los frenos y el escape también recibían modificaciones para un manejo más deportivo.",
     likes: 342,
     comments: 27,
     liked: false,
@@ -73,8 +89,10 @@ const data = [
   },
   {
     title: "Mustang Shelby GT500",
+    year: 1967,
     link: "https://static1.topspeedimages.com/wordpress/wp-content/uploads/2023/09/1106516_11.jpeg",
-    description: "1967 Shelby GT500",
+    description:
+      "En 1967 Shelby amplió la fórmula con el GT500 y su V8 big-block 428 FE, mayor que el 289 del GT350. La carrocería y los acabados Shelby lo distinguían del Mustang estándar; el equipamiento puede variar según el ejemplar.",
     likes: 486,
     comments: 33,
     liked: false,
@@ -82,8 +100,10 @@ const data = [
   },
   {
     title: "Mustang Eleanor Tribute",
+    year: 1967,
     link: "https://www.mustangspecs.com/wp-content/uploads/2023/10/Ford_Mustang_GT500_Eleanor-102-tiny-2048x0-1.jpg",
-    description: "1967 Shelby GT500 Eleanor Tribute",
+    description:
+      "Eleanor es una interpretación cinematográfica del Mustang fastback de 1967, popularizada por la película Gone in 60 Seconds (2000). No fue una versión de fábrica: las réplicas usan conversiones y componentes distintos, por lo que el motor y las prestaciones dependen de cada construcción.",
     likes: 298,
     comments: 22,
     liked: false,
@@ -91,8 +111,10 @@ const data = [
   },
   {
     title: "Mustang California Special",
+    year: 1968,
     link: "https://thumbor-production-auction.hemmings.com/239229/68-mustang-gtcs.jpg",
-    description: "1968 Mustang California Special",
+    description:
+      "El GT/CS fue una edición regional de 1968 inspirada en los Shelby, creada para distribuidores de California y estados cercanos. Se reconoce por sus tomas laterales, emblemas GT/CS y luces traseras secuenciales; la mecánica dependía de la configuración elegida.",
     likes: 190,
     comments: 12,
     liked: false,
@@ -100,8 +122,10 @@ const data = [
   },
   {
     title: "Mustang Boss 429",
+    year: 1969,
     link: "https://www.mustangspecs.com/wp-content/uploads/2020/06/1969-Boss-429.jpg",
-    description: "1969 Mustang Boss 429",
+    description:
+      "Ford desarrolló el Boss 429 para homologar su V8 429 de competición NASCAR. El motor de gran cilindrada, con cámaras de combustión tipo semi-hemi, requirió modificaciones de Kar-Kraft para caber en el Mustang. Se produjo en cantidades limitadas durante 1969 y 1970.",
     likes: 403,
     comments: 29,
     liked: false,
@@ -109,8 +133,10 @@ const data = [
   },
   {
     title: "Mustang Mach 1",
+    year: 1969,
     link: "https://www.beverlyhillscarclub.com/galleria_images/14878/14878_main_l.jpg",
-    description: "1969 Mustang Mach 1",
+    description:
+      "El Mach 1 debutó en 1969 como paquete deportivo para el Mustang SportsRoof. Podía pedirse con varios V8, incluido el 428 Cobra Jet; la toma de aire tipo shaker y otros detalles dependían de la motorización y las opciones.",
     likes: 266,
     comments: 21,
     liked: false,
@@ -118,8 +144,10 @@ const data = [
   },
   {
     title: "Mustang Boss 302",
+    year: 1970,
     link: "https://barnfinds.com/wp-content/uploads/2023/08/1969-Ford-Mustang-Boss-302-Photo-2-e1693258367890-630x390.jpg",
-    description: "1970 Mustang Boss 302",
+    description:
+      "El Boss 302 se concibió para que Ford compitiera en la serie Trans-Am. Su V8 302 de altas revoluciones, culatas de alto flujo y puesta a punto de suspensión lo distinguían; el modelo 1970 continuó la receta con cambios de estilo y mejoras.",
     likes: 315,
     comments: 25,
     liked: false,
@@ -127,8 +155,10 @@ const data = [
   },
   {
     title: "Mustang II",
+    year: 1976,
     link: "https://barnfinds.com/wp-content/uploads/2021/10/PXL_20210724_150335100_2.jpg",
-    description: "1976 Mustang II Ghia",
+    description:
+      "El Mustang II Ghia de 1976 priorizaba comodidad y acabado, con detalles interiores más lujosos que otras versiones. Pertenecía a la generación compacta del Mustang II, creada tras la crisis del petróleo; la gama ofrecía motores de cuatro cilindros, V6 y V8.",
     likes: 182,
     comments: 10,
     liked: false,
@@ -136,8 +166,10 @@ const data = [
   },
   {
     title: "Mustang King Cobra",
+    year: 1978,
     link: "https://en.wheelz.me/wp-content/uploads/2024/04/Ford-Mustang-II-King-Cobra-1978-4.webp",
-    description: "1978 Mustang King Cobra",
+    description:
+      "El King Cobra fue la edición deportiva de despedida del Mustang II, ofrecida solo en 1978. Su gran gráfico de cobra en el cofre, spoiler y V8 302 lo hacen reconocible; fue el cierre de esta generación antes del rediseño Fox Body.",
     likes: 228,
     comments: 16,
     liked: false,
@@ -145,8 +177,10 @@ const data = [
   },
   {
     title: "Mustang SVO",
+    year: 1986,
     link: "https://images.squarespace-cdn.com/content/v1/5a625406a9db094b68b99a98/1586081156579-ILMYNMB7FGC20HZG232J/1986-ford-mustang-svo-silver-metallic.jpg",
-    description: "1986 Mustang SVO 2.3L Turbo",
+    description:
+      "El SVO apostó por un cuatro cilindros turbo de 2.3 litros con intercooler, inyección electrónica y caja manual de cinco velocidades, en lugar de un V8. La suspensión y los frenos de disco en las cuatro ruedas reforzaban su enfoque de manejo.",
     likes: 241,
     comments: 19,
     liked: false,
@@ -154,8 +188,10 @@ const data = [
   },
   {
     title: "Mustang Fox Body",
+    year: 1990,
     link: "https://static1.topspeedimages.com/wordpress/wp-content/uploads/2023/12/1993-svt-mustang-cobra-r.jpg",
-    description: "1990 Mustang Fox Body LX 5.0",
+    description:
+      "El LX 5.0 combinaba el V8 5.0 con inyección electrónica y una carrocería más discreta que la del GT. La caja manual de cinco velocidades era una opción popular entre quienes buscaban rendimiento sin los accesorios exteriores de la versión GT.",
     likes: 334,
     comments: 28,
     liked: false,
@@ -163,8 +199,10 @@ const data = [
   },
   {
     title: "Mustang SVT Cobra",
+    year: 1993,
     link: "https://cdn.dealeraccelerate.com/planet/1/114/8299/1920x1440/2000-ford-mustang-svt-cobra-r.jpg",
-    description: "1993 Mustang SVT Cobra",
+    description:
+      "El SVT Cobra de 1993 fue una edición de alto rendimiento preparada por el equipo Special Vehicle Team. Su V8 5.0 recibió culatas, admisión y calibración específicas para alcanzar 235 hp, junto con suspensión y frenos revisados; marcó el cierre de la generación Fox.",
     likes: 359,
     comments: 31,
     liked: false,
@@ -172,8 +210,10 @@ const data = [
   },
   {
     title: "Mustang Cobra R",
+    year: 1995,
     link: "https://www.groupe-patrick-launay.fr/wp-content/uploads/2024/09/Pourquoi-cette-Ford-Mustang-SVT-Cobra-R-1995-merite-une.jpg",
-    description: "1995 Mustang Cobra R",
+    description:
+      "El Cobra R de 1995 fue una versión de pista limitada a 250 unidades. Usaba un V8 5.8 de 351 pulgadas cúbicas y transmisión manual de cinco velocidades; varios elementos de confort se eliminaron para reducir peso y priorizar el circuito.",
     likes: 296,
     comments: 26,
     liked: false,
@@ -181,8 +221,10 @@ const data = [
   },
   {
     title: "Mustang Bullitt",
+    year: 2008,
     link: "https://bringatrailer.com/wp-content/uploads/2020/09/2008_ford_mustang_bullitt_1602049249eb5790dd25612008-Ford-Mustang-Bullitt-132.jpg",
-    description: "2008 Mustang Bullitt",
+    description:
+      "El Bullitt de 2008 rinde homenaje al Mustang conducido por Steve McQueen en la película Bullitt (1968). Parte del Mustang GT con V8 4.6 de tres válvulas, escape y calibración propios, y una apariencia sobria inspirada en el coche cinematográfico.",
     likes: 432,
     comments: 38,
     liked: false,
@@ -190,8 +232,10 @@ const data = [
   },
   {
     title: "Mustang Saleen S281",
+    year: 2005,
     link: "https://images.mecum.com/image/upload/c_fill,f_auto,g_center,q_auto,w_1600,h_899/v1710755773/auctions/HA24/1117250/272811.jpg?",
-    description: "2005 Saleen S281 Mustang",
+    description:
+      "Saleen tomó el Mustang GT de 2005 y lo convirtió en el S281 con mejoras propias de carrocería, suspensión y tren motriz. La gama incluyó versiones atmosféricas y sobrealimentadas; el equipamiento y la potencia exactos dependen del paquete.",
     likes: 254,
     comments: 20,
     liked: false,
@@ -199,8 +243,10 @@ const data = [
   },
   {
     title: "Mustang Roush Stage 3",
+    year: 2010,
     link: "https://bringatrailer.com/wp-content/uploads/2024/02/2010_ford_mustang-gt-coupe_img_3880-65888.jpg",
-    description: "2010 Roush Stage 3 Mustang",
+    description:
+      "El Stage 3 de Roush era una preparación sobre el Mustang GT 2010 con V8 4.6 sobrealimentado. Sumaba mejoras de suspensión, frenos, escape y carrocería; las cifras y componentes varían según la configuración y las opciones instaladas.",
     likes: 279,
     comments: 24,
     liked: false,
@@ -208,8 +254,10 @@ const data = [
   },
   {
     title: "Mustang Shelby GT500 Super Snake",
+    year: 2014,
     link: "https://i.bstr.es/highmotor/2012/09/shelby-gt500-super-snake_05.jpg",
-    description: "2014 Shelby GT500 Super Snake",
+    description:
+      "La Super Snake es una conversión de Shelby American basada en el GT500 2014, cuyo V8 5.8 ya era sobrealimentado. Los paquetes Shelby podían añadir potencia, frenos, suspensión y elementos aerodinámicos; las especificaciones cambian según el kit.",
     likes: 515,
     comments: 46,
     liked: false,
@@ -217,8 +265,10 @@ const data = [
   },
   {
     title: "Mustang GT",
+    year: 2018,
     link: "https://images.classic.com/vehicles/31dfd790168aa005409c47019604aff2.jpeg?auto=format&fit=clip&w=600",
-    description: "2018 Mustang GT",
+    description:
+      "El Mustang GT 2018 estrenó una evolución del V8 Coyote 5.0 con inyección directa e indirecta y 460 hp de fábrica. Podía combinarse con caja manual de seis velocidades o automática de diez, según el ejemplar.",
     likes: 352,
     comments: 30,
     liked: false,
@@ -226,8 +276,10 @@ const data = [
   },
   {
     title: "Mustang Mach-E",
+    year: 2023,
     link: "https://www.hdcarwallpapers.com/download/ford_mustang_mach_e_gt_performance_edition_nite_pony_package_2023_5k_4-3840x2160.jpg",
-    description: "2023 Mustang Mach-E GT Performance",
+    description:
+      "El Mach-E GT Performance es un vehículo totalmente eléctrico con dos motores y tracción integral. Esta versión prioriza aceleración y respuesta, con ajustes de chasis específicos; no utiliza un motor de gasolina.",
     likes: 468,
     comments: 41,
     liked: false,
@@ -235,8 +287,10 @@ const data = [
   },
   {
     title: "Mustang Dark Horse",
+    year: 2024,
     link: "https://cdn.motor1.com/images/mgl/JOBkxE/s1/2024-ford-mustang-dark-horse-review.jpg",
-    description: "2024 Mustang Dark Horse",
+    description:
+      "El Dark Horse introdujo una versión de alto rendimiento del V8 Coyote 5.0 con 500 hp. Incluye refrigeración y chasis afinados para conducción deportiva, y se ofrece con caja manual Tremec de seis velocidades o automática de diez.",
     likes: 624,
     comments: 54,
     liked: false,
@@ -244,14 +298,29 @@ const data = [
   },
   {
     title: "Mustang GTD",
+    year: 2025,
     link: "https://cdn.hiconsumption.com/wp-content/uploads/2024/06/2025-Ford-Mustang-GTD-Performance-Pack-0-Hero.jpg",
-    description: "2025 Mustang GTD",
+    description:
+      "El GTD es un Mustang de calle inspirado en competición: monta un V8 5.2 sobrealimentado, aerodinámica activa y transmisión de doble embrague montada atrás. Ford lo desarrolló con tecnología de su programa GT3; las cifras y el equipamiento pueden variar por paquete.",
     likes: 703,
     comments: 63,
     liked: false,
     saved: false,
   },
 ];
+
+async function loadCards() {
+  try {
+    const cards = await api.getCards();
+    if (Array.isArray(cards) && cards.length > 0) {
+      const existingIds = new Set(data.map((card) => String(card.id)));
+      data.push(...cards.filter((card) => !existingIds.has(String(card.id))));
+      renderCards();
+    }
+  } catch (error) {
+    console.warn("No se pudieron cargar las tarjetas desde la API.", error);
+  }
+}
 
 // ======= ESTADO DE LA APLICACION =======
 let searchTerm = "";
@@ -267,6 +336,26 @@ function extractYear(item) {
   const text = `${item.description || ""} ${item.title || ""}`;
   const m = text.match(/(19\d{2}|20\d{2})/);
   return m ? Number(m[0]) : 0;
+}
+
+function getCardDescription(item) {
+  const description = String(item.description || "");
+  const year = extractYear(item);
+  if (!year) return description;
+
+  return description.replace(
+    new RegExp(`^\\s*${year}\\b\\s*(?:[-–—:]\\s*)?`),
+    "",
+  );
+}
+
+function openCardDetails(item) {
+  cardDetailImage.src = item.link || "./images/chasis.png";
+  cardDetailImage.alt = item.title || "Mustang";
+  cardDetailTitle.textContent = item.title || "";
+  cardDetailYear.textContent = extractYear(item) || "";
+  cardDetailDescription.textContent = getCardDescription(item);
+  cardDetail.showModal();
 }
 
 // ======= RENDERIZADO DE TARJETAS =======
@@ -319,9 +408,14 @@ function renderCards() {
     cardTitle.textContent = personaje.title;
     cardImage.src = personaje.link;
     cardImage.alt = personaje.title;
-    cardDescription.textContent = personaje.description;
+    cardDescription.textContent = getCardDescription(personaje);
     if (cardYear)
       cardYear.textContent = personaje.year || extractYear(personaje) || "";
+
+    cardElement.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      openCardDetails(personaje);
+    });
 
     likeCountSpan.textContent = personaje.likes ?? 0;
     commentCountSpan.textContent = personaje.comments ?? 0;
@@ -359,6 +453,11 @@ function renderCards() {
       if (idx >= 0) data.splice(idx, 1);
       showToast("Tarjeta eliminada");
       renderCards();
+      if (personaje.id && !String(personaje.id).startsWith("card-")) {
+        api.deleteCard(personaje.id).catch((error) => {
+          console.warn("No se pudo eliminar la tarjeta en la API.", error);
+        });
+      }
     });
 
     const editBtn = card.querySelector(".card_edit");
@@ -370,14 +469,15 @@ function renderCards() {
 
         if (cardTitleInput) cardTitleInput.value = personaje.title || "";
         if (cardDescriptionInput)
-          cardDescriptionInput.value = personaje.description || "";
+          cardDescriptionInput.value = getCardDescription(personaje);
         if (cardImageInput) cardImageInput.value = personaje.link || "";
         if (cardYearInput) cardYearInput.value = personaje.year || "";
 
         if (previewCardTitle)
           previewCardTitle.textContent = personaje.title || "Titulo";
         if (previewCardDesc)
-          previewCardDesc.textContent = personaje.description || "Descripcion";
+          previewCardDesc.textContent =
+            getCardDescription(personaje) || "Descripcion";
         if (previewCardImage)
           previewCardImage.src = personaje.link || "./images/chasis.png";
         if (previewCardYear)
@@ -393,11 +493,30 @@ function renderCards() {
 
 // ======= CARGA INICIAL =======
 renderCards();
+loadCards();
+
+cardDetailClose.addEventListener("click", () => cardDetail.close());
+cardDetail.addEventListener("click", (event) => {
+  if (event.target === cardDetail) cardDetail.close();
+});
 
 // ======= BOTONES DE APERTURA Y CIERRE =======
 userInfoEdit.addEventListener("click", () => {
-  popup.classList.toggle("popup_open");
-  console.log("ola");
+  const currentProfileImage = document.querySelector(".top_image");
+  if (profileNameInput)
+    profileNameInput.value = userInfoName?.textContent || "";
+  if (profileDescriptionInput)
+    profileDescriptionInput.value = userInfoDescription?.textContent || "";
+  if (profileImageInput)
+    profileImageInput.value = currentProfileImage?.getAttribute("src") || "";
+  if (previewProfileName)
+    previewProfileName.textContent = userInfoName?.textContent || "Nombre";
+  if (previewProfileDescription)
+    previewProfileDescription.textContent =
+      userInfoDescription?.textContent || "Descripcion";
+  if (previewProfileImage && currentProfileImage)
+    previewProfileImage.src = currentProfileImage.src;
+  popupController.open();
 });
 
 cardInfoEdit.addEventListener("click", () => {
@@ -412,11 +531,6 @@ cardInfoEdit.addEventListener("click", () => {
   if (previewCardYear) previewCardYear.textContent = "Año";
   popupCard.classList.toggle("popup_open");
   console.log("ola");
-});
-
-popupClose.addEventListener("click", () => {
-  popup.classList.toggle("popup_open");
-  console.log("boton de cerrar usuario");
 });
 
 popupCloseCard.addEventListener("click", () => {
@@ -457,7 +571,7 @@ if (formProfile) {
     if (profileImageInput && document.querySelector(".top_image"))
       document.querySelector(".top_image").src =
         profileImageInput.value || document.querySelector(".top_image").src;
-    popup.classList.toggle("popup_open");
+    popupController.close();
     // saved -> clear dirty flag
     profileDirty = false;
     if (formButtonUser) {
@@ -494,7 +608,7 @@ if (formChar) {
       cardDirty = true;
     });
 
-  formChar.addEventListener("submit", (e) => {
+  formChar.addEventListener("submit", async (e) => {
     e.preventDefault();
     const newValues = {
       title: cardTitleInput?.value || "Sin titulo",
@@ -517,12 +631,33 @@ if (formChar) {
       pendingScrollId = currentItem.id;
       data[editingIndex] = { ...currentItem, ...newValues };
       showToast("Tarjeta actualizada");
+      if (!String(currentItem.id).startsWith("card-")) {
+        api.updateCard(currentItem.id, data[editingIndex]).catch((error) => {
+          console.warn("No se pudo actualizar la tarjeta en la API.", error);
+        });
+      }
     } else {
       newValues.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
       pendingScrollId = newValues.id;
       newValues.isNew = true;
       data.push(newValues);
       showToast("Tarjeta agregada");
+      try {
+        const savedCard = await api.createCards(newValues);
+        if (savedCard?.id) {
+          const addedIndex = data.indexOf(newValues);
+          if (addedIndex >= 0) {
+            data[addedIndex] = {
+              ...data[addedIndex],
+              id: String(savedCard.id),
+              isNew: true,
+            };
+            pendingScrollId = String(savedCard.id);
+          }
+        }
+      } catch (error) {
+        console.warn("No se pudo guardar la tarjeta en la API.", error);
+      }
     }
 
     renderCards();

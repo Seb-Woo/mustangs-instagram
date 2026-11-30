@@ -120,12 +120,12 @@
                 />
 
                 <label for="card_description_input">Descripcion</label>
-                <input
+                <textarea
                   id="card_description_input"
-                  type="text"
                   class="form_card__input"
                   name="description"
-                />
+                  rows="4"
+                ></textarea>
 
                 <label for="card_image_input">Imagen (URL)</label>
                 <input
@@ -317,6 +317,17 @@
         </div>
       </div>
     </template>
+    <dialog class="card_detail" id="card-detail" aria-labelledby="card-detail-title">
+      <button class="card_detail_close" type="button" aria-label="Cerrar">
+        &times;
+      </button>
+      <img class="card_detail_image" id="card-detail-image" src="" alt="" />
+      <div class="card_detail_content">
+        <h2 class="card_detail_title" id="card-detail-title"></h2>
+        <p class="card_detail_year" id="card-detail-year"></p>
+        <p class="card_detail_description" id="card-detail-description"></p>
+      </div>
+    </dialog>
     <script type="module" src="./scripts/script.js"></script>
   </body>
 </html>

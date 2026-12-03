@@ -29,3 +29,18 @@
   font-weight: 600;
   transition: all 200ms ease;
 }
+
+.form__input_invalid {
+  border-color: #ffb3b3 !important;
+}
+
+.form__input-error {
+  display: none;
+  color: #ffe0e0;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.form__input-error_active {
+  display: block;
+}

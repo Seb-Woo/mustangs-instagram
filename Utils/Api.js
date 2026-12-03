@@ -4,10 +4,15 @@ class Api {
   }
 
   async _request(path, options = {}) {
-    const response = await fetch(`${this._baseURL}${path}`, {
-      headers: { "Content-Type": "application/json" },
-      ...options,
-    });
+    const requestOptions = { ...options };
+    if (options.body !== undefined) {
+      requestOptions.headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+    }
+
+    const response = await fetch(`${this._baseURL}${path}`, requestOptions);
 
     if (!response.ok) {
       throw new Error(`API request failed: ${response.status}`);

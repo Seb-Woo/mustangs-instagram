@@ -1,3 +1,0 @@
-class Section {
-  constructor(parameters) {}
-}

@@ -9,6 +9,8 @@ class Card {
 
     const fragment = this._template.content.cloneNode(true);
     const card = fragment.querySelector(".card");
+    if (!card) return null;
+
     card.querySelector(".card_title").textContent = this._data.title || "";
     card.querySelector(".card_description").textContent =
       this._data.description || "";
@@ -21,10 +23,10 @@ class Card {
     return card;
   }
 
-  render(container) {
+  /*render(container) {
     const card = this.generateCard();
     if (card) container?.prepend(card);
-  }
+  }*/
 }
 
 export default Card;

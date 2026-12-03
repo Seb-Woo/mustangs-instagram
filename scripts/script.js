@@ -1,4 +1,7 @@
 import Popup from "./components/popup.js";
+import Card from "./components/card.js";
+import Section from "./components/secction.js";
+import FormValidator from "./components/FormValidator.js";
 import Api from "../Utils/Api.js";
 
 const api = new Api("https://6aec881ffc3b911e6fd54853.mockapi.io/api/v1");
@@ -10,7 +13,6 @@ const popupCard = document.querySelector("#popup_card");
 const userInfoEdit = document.querySelector(".user_info_edit");
 const cardInfoEdit = document.querySelector(".top_button");
 const popupCloseCard = popupCard.querySelector(".popup_close_card");
-const card_template = document.querySelector("#card_template");
 const container = document.querySelector(".card_container");
 const searchInput = document.querySelector("#search_input");
 const layoutSelect = document.querySelector("#layout_select");
@@ -22,6 +24,8 @@ const userInfoDescription = document.querySelector(".profile_description");
 
 // ======= FORMULARIOS Y PREVIEW =======
 const formProfile = document.querySelector("#form-profile");
+const profileFormValidator = new FormValidator("#form-profile");
+profileFormValidator.setEventListeners();
 const profileNameInput = document.querySelector("#profile_name_input");
 const profileDescriptionInput = document.querySelector(
   "#profile_description_input",
@@ -34,6 +38,8 @@ const previewProfileDescription = document.querySelector(
 );
 
 const formChar = document.querySelector("#form-player");
+const cardFormValidator = new FormValidator("#form-player");
+cardFormValidator.setEventListeners();
 const cardTitleInput = document.querySelector("#card_title_input");
 const cardImageInput = document.querySelector("#card_image_input");
 const cardDescriptionInput = document.querySelector("#card_description_input");
@@ -46,12 +52,18 @@ const cardDetail = document.querySelector("#card-detail");
 const cardDetailImage = document.querySelector("#card-detail-image");
 const cardDetailTitle = document.querySelector("#card-detail-title");
 const cardDetailYear = document.querySelector("#card-detail-year");
-const cardDetailDescription = document.querySelector("#card-detail-description");
+const cardDetailDescription = document.querySelector(
+  "#card-detail-description",
+);
 const cardDetailClose = cardDetail.querySelector(".card_detail_close");
 
 const sortLabelOld = document.querySelector("#sort_label_old");
 const sortLabelNew = document.querySelector("#sort_label_new");
 const toast = document.querySelector("#toast");
+const appDialog = document.querySelector("#app-dialog");
+const appDialogMessage = document.querySelector("#app-dialog-message");
+const appDialogCancel = appDialog.querySelector(".app_dialog_cancel");
+const appDialogConfirm = appDialog.querySelector(".app_dialog_confirm");
 let pendingScrollId = null;
 
 function showToast(message) {
@@ -62,6 +74,22 @@ function showToast(message) {
   showToast.timerId = setTimeout(() => {
     toast.classList.remove("show");
   }, 2200);
+}
+
+function showAppDialog(message, { confirm = false } = {}) {
+  appDialogMessage.textContent = message;
+  appDialogCancel.hidden = !confirm;
+  appDialogConfirm.textContent = confirm ? "Eliminar" : "Entendido";
+  appDialog.returnValue = "";
+
+  return new Promise((resolve) => {
+    appDialog.addEventListener(
+      "close",
+      () => resolve(appDialog.returnValue === "confirm"),
+      { once: true },
+    );
+    appDialog.showModal();
+  });
 }
 
 let data = [
@@ -309,16 +337,55 @@ let data = [
   },
 ];
 
+const apiCardIds = new Set();
+
+function hasCardId(card) {
+  return card?.id != null && String(card.id).trim() !== "";
+}
+
+function isApiCard(card) {
+  return hasCardId(card) && apiCardIds.has(String(card.id));
+}
+
 async function loadCards() {
   try {
     const cards = await api.getCards();
-    if (Array.isArray(cards) && cards.length > 0) {
-      const existingIds = new Set(data.map((card) => String(card.id)));
-      data.push(...cards.filter((card) => !existingIds.has(String(card.id))));
+    if (!Array.isArray(cards)) {
+      throw new Error("La API devolvió una lista de tarjetas inválida.");
+    }
+    if (
+      cards.some(
+        (card) =>
+          !card ||
+          typeof card !== "object" ||
+          Array.isArray(card) ||
+          !hasCardId(card),
+      )
+    ) {
+      throw new Error("La API devolvió una tarjeta sin ID.");
+    }
+
+    cards.forEach((card) => apiCardIds.add(String(card.id)));
+
+    const existingIds = new Set(
+      data.filter((card) => card.id != null).map((card) => String(card.id)),
+    );
+    const newCards = cards.filter((card) => {
+      if (!hasCardId(card) || existingIds.has(String(card.id))) {
+        return false;
+      }
+
+      existingIds.add(String(card.id));
+      return true;
+    });
+
+    if (newCards.length > 0) {
+      data.push(...newCards);
       renderCards();
     }
   } catch (error) {
     console.warn("No se pudieron cargar las tarjetas desde la API.", error);
+    showToast("No se pudieron cargar las tarjetas desde la API.");
   }
 }
 
@@ -329,6 +396,7 @@ let layoutMode = "cols-3";
 let profileDirty = false; // evita salir si hay cambios sin guardar en el perfil
 let cardDirty = false; // evita salir si hay cambios sin guardar en la tarjeta
 let editingIndex = null; // índice de la tarjeta que se está editando
+let isSavingCard = false;
 
 // ======= FUNCIONES AUXILIARES =======
 function extractYear(item) {
@@ -359,6 +427,138 @@ function openCardDetails(item) {
 }
 
 // ======= RENDERIZADO DE TARJETAS =======
+function renderCard(personaje) {
+  if (personaje.id == null) {
+    personaje.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  const cardElement = new Card(personaje).generateCard();
+  if (!cardElement) return null;
+
+  cardElement.dataset.cardId = personaje.id;
+  if (personaje.isNew) {
+    cardElement.classList.add("is-new", "is-highlight");
+    delete personaje.isNew;
+    setTimeout(() => {
+      cardElement.classList.remove("is-highlight");
+    }, 1800);
+  }
+  const cardTitle = cardElement.querySelector(".card_title");
+  const cardImage = cardElement.querySelector(".card_image");
+  const cardDescription = cardElement.querySelector(".card_description");
+  const cardYear = cardElement.querySelector(".card_year");
+  const likeBtn = cardElement.querySelector(".like_btn");
+  const commentBtn = cardElement.querySelector(".comment_btn");
+  const saveBtn = cardElement.querySelector(".save_btn");
+  const deleteBtn = cardElement.querySelector(".card_delete");
+
+  const likeCountSpan = likeBtn.querySelector(".count");
+  const commentCountSpan = commentBtn.querySelector(".count");
+
+  cardTitle.textContent = personaje.title;
+  cardImage.src = personaje.link;
+  cardImage.alt = personaje.title;
+  cardDescription.textContent = getCardDescription(personaje);
+  if (cardYear)
+    cardYear.textContent = personaje.year || extractYear(personaje) || "";
+
+  cardElement.addEventListener("click", (event) => {
+    if (event.target.closest("button")) return;
+    openCardDetails(personaje);
+  });
+
+  likeCountSpan.textContent = personaje.likes ?? 0;
+  commentCountSpan.textContent = personaje.comments ?? 0;
+  if (personaje.liked) likeBtn.classList.add("active");
+  if (personaje.saved) saveBtn.classList.add("active");
+
+  likeBtn.addEventListener("click", () => {
+    personaje.liked = !personaje.liked;
+    if (personaje.liked) {
+      personaje.likes = (personaje.likes || 0) + 1;
+      likeBtn.classList.add("active");
+    } else {
+      personaje.likes = Math.max(0, (personaje.likes || 1) - 1);
+      likeBtn.classList.remove("active");
+    }
+    likeCountSpan.textContent = personaje.likes;
+  });
+
+  commentBtn.addEventListener("click", () => {
+    console.log("comentarios clickeado para:", personaje.title);
+  });
+
+  saveBtn.addEventListener("click", () => {
+    personaje.saved = !personaje.saved;
+    if (personaje.saved) saveBtn.classList.add("active");
+    else saveBtn.classList.remove("active");
+  });
+
+  deleteBtn.addEventListener("click", async () => {
+    const confirmed = await showAppDialog(
+      "¿Estás seguro de que quieres eliminar esta tarjeta?",
+      { confirm: true },
+    );
+    if (!confirmed) return;
+
+    deleteBtn.disabled = true;
+    if (isApiCard(personaje)) {
+      try {
+        await api.deleteCard(personaje.id);
+        apiCardIds.delete(String(personaje.id));
+      } catch (error) {
+        console.warn("No se pudo eliminar la tarjeta en la API.", error);
+        await showAppDialog("No se pudo eliminar la tarjeta. Intenta de nuevo.");
+        deleteBtn.disabled = false;
+        return;
+      }
+    }
+
+    const idx = data.indexOf(personaje);
+    if (idx >= 0) data.splice(idx, 1);
+    renderCards();
+    await showAppDialog("Tarjeta eliminada correctamente.");
+  });
+
+  const editBtn = cardElement.querySelector(".card_edit");
+  if (editBtn) {
+    editBtn.addEventListener("click", () => {
+      const idx = data.indexOf(personaje);
+      if (idx < 0) return;
+      editingIndex = idx;
+
+      if (cardTitleInput) cardTitleInput.value = personaje.title || "";
+      if (cardDescriptionInput)
+        cardDescriptionInput.value = getCardDescription(personaje);
+      if (cardImageInput) cardImageInput.value = personaje.link || "";
+      if (cardYearInput) cardYearInput.value = personaje.year || "";
+
+      if (previewCardTitle)
+        previewCardTitle.textContent = personaje.title || "Titulo";
+      if (previewCardDesc)
+        previewCardDesc.textContent =
+          getCardDescription(personaje) || "Descripcion";
+      if (previewCardImage)
+        previewCardImage.src = personaje.link || "./images/chasis.png";
+      if (previewCardYear)
+        previewCardYear.textContent = personaje.year || "Año";
+
+      cardFormValidator.reset();
+      popupCard.classList.add("popup_open");
+    });
+  }
+
+  return cardElement;
+}
+
+const cardSection = new Section(
+  {
+    items: data,
+    renderer: (item) => renderCard(item),
+  },
+  ".card_container",
+);
+
 function renderCards() {
   const s = (searchTerm || "").toLowerCase();
   const filtered = data.filter((car) => {
@@ -376,119 +576,7 @@ function renderCards() {
   });
 
   container.className = `card_container ${layoutMode}`;
-  container.innerHTML = "";
-
-  filtered.forEach((personaje) => {
-    if (!personaje.id) {
-      personaje.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    }
-
-    const card = card_template.content.cloneNode(true);
-    const cardElement = card.querySelector(".card");
-    cardElement.dataset.cardId = personaje.id;
-    if (personaje.isNew) {
-      cardElement.classList.add("is-new", "is-highlight");
-      delete personaje.isNew;
-      setTimeout(() => {
-        cardElement.classList.remove("is-highlight");
-      }, 1800);
-    }
-    const cardTitle = card.querySelector(".card_title");
-    const cardImage = card.querySelector(".card_image");
-    const cardDescription = card.querySelector(".card_description");
-    const cardYear = card.querySelector(".card_year");
-    const likeBtn = card.querySelector(".like_btn");
-    const commentBtn = card.querySelector(".comment_btn");
-    const saveBtn = card.querySelector(".save_btn");
-    const deleteBtn = card.querySelector(".card_delete");
-
-    const likeCountSpan = likeBtn.querySelector(".count");
-    const commentCountSpan = commentBtn.querySelector(".count");
-
-    cardTitle.textContent = personaje.title;
-    cardImage.src = personaje.link;
-    cardImage.alt = personaje.title;
-    cardDescription.textContent = getCardDescription(personaje);
-    if (cardYear)
-      cardYear.textContent = personaje.year || extractYear(personaje) || "";
-
-    cardElement.addEventListener("click", (event) => {
-      if (event.target.closest("button")) return;
-      openCardDetails(personaje);
-    });
-
-    likeCountSpan.textContent = personaje.likes ?? 0;
-    commentCountSpan.textContent = personaje.comments ?? 0;
-    if (personaje.liked) likeBtn.classList.add("active");
-    if (personaje.saved) saveBtn.classList.add("active");
-
-    likeBtn.addEventListener("click", () => {
-      personaje.liked = !personaje.liked;
-      if (personaje.liked) {
-        personaje.likes = (personaje.likes || 0) + 1;
-        likeBtn.classList.add("active");
-      } else {
-        personaje.likes = Math.max(0, (personaje.likes || 1) - 1);
-        likeBtn.classList.remove("active");
-      }
-      likeCountSpan.textContent = personaje.likes;
-    });
-
-    commentBtn.addEventListener("click", () => {
-      console.log("comentarios clickeado para:", personaje.title);
-    });
-
-    saveBtn.addEventListener("click", () => {
-      personaje.saved = !personaje.saved;
-      if (personaje.saved) saveBtn.classList.add("active");
-      else saveBtn.classList.remove("active");
-    });
-
-    deleteBtn.addEventListener("click", () => {
-      const confirmed = window.confirm(
-        "¿Estás seguro de que quieres eliminarlo?",
-      );
-      if (!confirmed) return;
-      const idx = data.indexOf(personaje);
-      if (idx >= 0) data.splice(idx, 1);
-      showToast("Tarjeta eliminada");
-      renderCards();
-      if (personaje.id && !String(personaje.id).startsWith("card-")) {
-        api.deleteCard(personaje.id).catch((error) => {
-          console.warn("No se pudo eliminar la tarjeta en la API.", error);
-        });
-      }
-    });
-
-    const editBtn = card.querySelector(".card_edit");
-    if (editBtn) {
-      editBtn.addEventListener("click", () => {
-        const idx = data.indexOf(personaje);
-        if (idx < 0) return;
-        editingIndex = idx;
-
-        if (cardTitleInput) cardTitleInput.value = personaje.title || "";
-        if (cardDescriptionInput)
-          cardDescriptionInput.value = getCardDescription(personaje);
-        if (cardImageInput) cardImageInput.value = personaje.link || "";
-        if (cardYearInput) cardYearInput.value = personaje.year || "";
-
-        if (previewCardTitle)
-          previewCardTitle.textContent = personaje.title || "Titulo";
-        if (previewCardDesc)
-          previewCardDesc.textContent =
-            getCardDescription(personaje) || "Descripcion";
-        if (previewCardImage)
-          previewCardImage.src = personaje.link || "./images/chasis.png";
-        if (previewCardYear)
-          previewCardYear.textContent = personaje.year || "Año";
-
-        popupCard.classList.add("popup_open");
-      });
-    }
-
-    container.append(card);
-  });
+  cardSection.renderItems(filtered);
 }
 
 // ======= CARGA INICIAL =======
@@ -508,7 +596,7 @@ userInfoEdit.addEventListener("click", () => {
   if (profileDescriptionInput)
     profileDescriptionInput.value = userInfoDescription?.textContent || "";
   if (profileImageInput)
-    profileImageInput.value = currentProfileImage?.getAttribute("src") || "";
+    profileImageInput.value = currentProfileImage?.src || "";
   if (previewProfileName)
     previewProfileName.textContent = userInfoName?.textContent || "Nombre";
   if (previewProfileDescription)
@@ -516,6 +604,7 @@ userInfoEdit.addEventListener("click", () => {
       userInfoDescription?.textContent || "Descripcion";
   if (previewProfileImage && currentProfileImage)
     previewProfileImage.src = currentProfileImage.src;
+  profileFormValidator.reset();
   popupController.open();
 });
 
@@ -529,6 +618,7 @@ cardInfoEdit.addEventListener("click", () => {
   if (previewCardDesc) previewCardDesc.textContent = "Descripcion";
   if (previewCardImage) previewCardImage.src = "./images/chasis.png";
   if (previewCardYear) previewCardYear.textContent = "Año";
+  cardFormValidator.reset();
   popupCard.classList.toggle("popup_open");
   console.log("ola");
 });
@@ -562,6 +652,8 @@ if (formProfile) {
 
   formProfile.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (!profileFormValidator.validate()) return;
+
     if (profileNameInput && userInfoName)
       userInfoName.textContent =
         profileNameInput.value || userInfoName.textContent;
@@ -610,58 +702,76 @@ if (formChar) {
 
   formChar.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isSavingCard) return;
+    if (!cardFormValidator.validate()) {
+      await showAppDialog(
+        "Los datos ingresados son incorrectos. Verifica que estén bien.",
+      );
+      return;
+    }
+
+    isSavingCard = true;
+    if (formButtonCard) formButtonCard.disabled = true;
+
     const newValues = {
       title: cardTitleInput?.value || "Sin titulo",
       link: cardImageInput?.value || "./images/chasis.png",
       description: cardDescriptionInput?.value || "",
       year: cardYearInput?.value ? Number(cardYearInput.value) : undefined,
     };
-    const isNewCard =
-      editingIndex === null || editingIndex < 0 || editingIndex >= data.length;
 
-    if (
+    const isEditing =
       editingIndex !== null &&
       editingIndex >= 0 &&
-      editingIndex < data.length
-    ) {
-      const currentItem = data[editingIndex];
-      if (!currentItem.id) {
-        currentItem.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      }
-      pendingScrollId = currentItem.id;
-      data[editingIndex] = { ...currentItem, ...newValues };
-      showToast("Tarjeta actualizada");
-      if (!String(currentItem.id).startsWith("card-")) {
-        api.updateCard(currentItem.id, data[editingIndex]).catch((error) => {
-          console.warn("No se pudo actualizar la tarjeta en la API.", error);
-        });
-      }
-    } else {
-      newValues.id = `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      pendingScrollId = newValues.id;
-      newValues.isNew = true;
-      data.push(newValues);
-      showToast("Tarjeta agregada");
-      try {
-        const savedCard = await api.createCards(newValues);
-        if (savedCard?.id) {
-          const addedIndex = data.indexOf(newValues);
-          if (addedIndex >= 0) {
-            data[addedIndex] = {
-              ...data[addedIndex],
-              id: String(savedCard.id),
-              isNew: true,
-            };
-            pendingScrollId = String(savedCard.id);
-          }
+      editingIndex < data.length;
+
+    try {
+      if (isEditing) {
+        const currentItem = data[editingIndex];
+        const updatedCard = { ...currentItem, ...newValues };
+        if (updatedCard.id == null) {
+          updatedCard.id = `card-${Date.now()}-${Math.random()
+            .toString(16)
+            .slice(2)}`;
         }
-      } catch (error) {
-        console.warn("No se pudo guardar la tarjeta en la API.", error);
+
+        if (isApiCard(currentItem)) {
+          await api.updateCard(currentItem.id, updatedCard);
+        }
+
+        data[editingIndex] = updatedCard;
+        pendingScrollId = String(updatedCard.id);
+        showToast("Tarjeta actualizada");
+      } else {
+        const savedCard = await api.createCards(newValues);
+        if (!hasCardId(savedCard)) {
+          throw new Error("La API no devolvió el ID de la tarjeta creada.");
+        }
+
+        const createdCard = {
+          ...newValues,
+          ...savedCard,
+          id: String(savedCard.id),
+          isNew: true,
+        };
+        apiCardIds.add(createdCard.id);
+        data.push(createdCard);
+        pendingScrollId = createdCard.id;
+        showToast("Tarjeta agregada");
       }
+    } catch (error) {
+      const action = isEditing ? "actualizar" : "guardar";
+      console.warn(`No se pudo ${action} la tarjeta en la API.`, error);
+      showToast(`No se pudo ${action} la tarjeta. Intenta de nuevo.`);
+      isSavingCard = false;
+      if (formButtonCard) formButtonCard.disabled = false;
+      return;
     }
 
+    isSavingCard = false;
+    if (formButtonCard) formButtonCard.disabled = false;
     renderCards();
-    popupCard.classList.toggle("popup_open");
+    popupCard.classList.remove("popup_open");
 
     const targetCard = container.querySelector(
       `.card[data-card-id="${pendingScrollId}"]`,
